@@ -28,7 +28,7 @@ flowchart LR
 | Outbox and delivery to n8n | `convex/outbox.ts` |
 | Endpoints for n8n | `convex/http.ts`, `convex/reminders.ts` |
 | HMAC | `convex/lib/hmac.ts` (Convex side), shared helper in `n8n/build.mjs` (n8n side) |
-| UI | `src/app/page.tsx` (public), `src/app/app/page.tsx` (signed in) |
+| UI | `src/app/page.tsx` (public pegboard), `src/app/app/page.tsx` (signed in), `src/components/` (identicon avatar, account bar, shared UI), `src/app/icon.svg` (favicon, light/dark) |
 | Workflows | `n8n/workflows/*.json`, generated from `n8n/build.mjs` |
 
 ### Roles

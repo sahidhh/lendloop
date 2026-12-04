@@ -1,26 +1,272 @@
+/* Design direction from an unslop pass (unslop by Damir Sokolovsky, @heydamir, CC BY 4.0).
+   World: the garage pegboard and the manila hang tag. Chrome stays graphite; the board and the
+   tags carry the colour. Signature: the punched hang tag. */
 @import "tailwindcss";
 
+/* Tokens. Every colour goes through these. WCAG contrast noted per text pair. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  color-scheme: light;
+  --page: #f6f6f4;
+  --card: #ffffff;
+  --raised: #efefec;
+  --text: #1c1b19; /* 15.91:1 on page */
+  --text-2: #53504b; /* 8.02:1 on card, 6.97:1 on raised */
+  --muted: #6b6862; /* 5.55:1 on card, 5.13:1 on page, 4.82:1 on raised */
+  --line: color-mix(in srgb, var(--text) 10%, transparent);
+  --field: #8b8882; /* input edge, 3.53:1 on card */
+  --accent: #2c5f8f; /* steel blue, 6.69:1 on card; white on it 6.69:1 */
+  --accent-ink: #ffffff;
+  --btn: #1c1b19;
+  --btn-ink: #ffffff; /* 17.21:1 */
+  --btn-hover: #34322f;
+  --focus: #2c5f8f; /* 6.18:1 on page */
+  --danger: #b3261e; /* 6.54:1 on card */
+  --dot-ok: #2f8a55;
+  --dot-warn: #b07a0c;
+  --dot-bad: #c8443b;
+  --dot-info: #2c5f8f;
+  --dot-idle: #9a968f;
+  /* The moment: pegboard and manila tags. Tags stay light in both modes, like the real object. */
+  --board: #c49a68;
+  --board-hole: #8a6438;
+  --board-edge: #a87e4e;
+  --peg: #6e7378;
+  --twine: #7a5b33;
+  --tag: #f3e6c4;
+  --tag-edge: #dcc89a;
+  --tag-ink: #2b2417; /* 12.38:1 on tag */
+  --tag-ink-2: #5e5134; /* 6.26:1 on tag */
+  --tag-bad: #9a2b20;
+  --shadow-object: rgba(40, 28, 12, 0.22);
+  /* Borrow slip: manila on light. */
+  --slip: #f3e6c4;
+  --slip-edge: #dcc89a;
+  --slip-ink: #2b2417; /* 12.38:1 on slip */
+  --slip-ink-2: #5e5134; /* 6.26:1 on slip */
+  --slip-bad: #9a2b20;
+  /* Identicon cells: steel and kraft on the raised tile. */
+  --id-a: #2c5f8f; /* 5.8:1 on raised */
+  --id-b: #a8763f; /* 3.42:1 on raised, non-text */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    color-scheme: dark;
+    --page: #151514;
+    --card: #1c1c1b;
+    --raised: #262624;
+    --text: #ecebe8; /* 15.33:1 on page */
+    --text-2: #b0ada6; /* 7.61:1 on card */
+    --muted: #8f8c86; /* 5.09:1 on card, 4.52:1 on raised */
+    --field: #6f6c67; /* 3.26:1 on card */
+    --accent: #8fb8e3; /* 8.23:1 on card */
+    --accent-ink: #151514; /* 8.82:1 */
+    --btn: #ecebe8; /* off-white primary on dark */
+    --btn-ink: #151514; /* 15.33:1 */
+    --btn-hover: #d9d7d2;
+    --focus: #8fb8e3; /* 8.82:1 on page */
+    --danger: #f0948a; /* 7.56:1 on card */
+    --dot-ok: #4cc38a;
+    --dot-warn: #e0a83a;
+    --dot-bad: #e5484d;
+    --dot-info: #8fb8e3;
+    --dot-idle: #7d7a74;
+    --board: #6b4c2c;
+    --board-hole: #2e2013;
+    --board-edge: #563c22;
+    --peg: #a3a8ad;
+    --twine: #c9a36a;
+    --tag: #e9dab3;
+    --tag-edge: #cdb888;
+    --tag-ink: #2b2417; /* 11.2:1 on tag */
+    --tag-ink-2: #5e5134; /* 5.6:1 on tag */
+    --shadow-object: rgba(0, 0, 0, 0.45);
+    /* Borrow slip on dark: low-luminance kraft with light ink, so it does not glare. */
+    --slip: #3b3022;
+    --slip-edge: #5a4832;
+    --slip-ink: #efe3c6; /* 10.09:1 on slip */
+    --slip-ink-2: #cfbd98; /* 6.98:1 on slip */
+    --slip-bad: #f2a596; /* 6.49:1 on slip */
+    --id-a: #8fb8e3; /* 7.32:1 on raised */
+    --id-b: #dcc391; /* 8.85:1 on raised */
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@theme inline {
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-raised: var(--raised);
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-field: var(--field);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-btn: var(--btn);
+  --color-btn-ink: var(--btn-ink);
+  --color-btn-hover: var(--btn-hover);
+  --color-focus: var(--focus);
+  --color-danger: var(--danger);
+  --color-tag: var(--tag);
+  --color-tag-edge: var(--tag-edge);
+  --color-tag-ink: var(--tag-ink);
+  --color-tag-ink-2: var(--tag-ink-2);
+  --color-tag-bad: var(--tag-bad);
+  --color-slip: var(--slip);
+  --color-slip-edge: var(--slip-edge);
+  --color-slip-ink: var(--slip-ink);
+  --color-slip-ink-2: var(--slip-ink-2);
+  --color-slip-bad: var(--slip-bad);
+  --color-id-a: var(--id-a);
+  --color-id-b: var(--id-b);
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --ease-out: var(--ease);
+}
+
+@layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  body {
+    background: var(--page);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    min-width: 0;
+  }
+
+  button,
+  [role="tab"],
+  input,
+  select,
+  textarea,
+  label {
+    touch-action: manipulation;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline-offset: 1px;
+  }
+}
+
+@layer components {
+  /* Tab strip: scrolls sideways on narrow screens, with no visible scroll bar. */
+  .tabstrip {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    box-shadow: inset 0 -1px 0 var(--line);
+  }
+  .tabstrip::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* The pegboard: tempered hardboard with a 24px hole grid. */
+  .pegboard {
+    background-color: var(--board);
+    background-image: radial-gradient(circle, var(--board-hole) 0 2.5px, transparent 3px);
+    background-size: 24px 24px;
+    background-position: 12px 12px;
+    box-shadow: inset 0 0 0 1px var(--board-edge);
+  }
+
+  /* One hang tag: a peg, a length of twine, and a manila tag with clipped corners. */
+  .hang {
+    position: relative;
+    padding-top: 28px;
+    transform: rotate(var(--tilt, 0deg));
+    transform-origin: 50% 4px;
+  }
+  .hang::before {
+    /* the steel peg */
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 10px;
+    height: 10px;
+    margin-left: -5px;
+    border-radius: 9999px;
+    background: var(--peg);
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25);
+  }
+  .hang::after {
+    /* the twine from peg to hole */
+    content: "";
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 1.5px;
+    height: 32px;
+    margin-left: -0.75px;
+    background: var(--twine);
+  }
+  .tag {
+    position: relative;
+    filter: drop-shadow(0 3px 4px var(--shadow-object));
+  }
+  .tag-face {
+    position: relative;
+    padding: 28px 12px 12px;
+    background: var(--tag);
+    color: var(--tag-ink);
+    clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%, 0 14px);
+  }
+  .tag-hole {
+    /* reinforced punched hole */
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
+    border-radius: 9999px;
+    background: var(--board);
+    box-shadow: 0 0 0 3px var(--tag-edge);
+  }
+
+  /* A borrow request slip: the same manila card, pinned flat. */
+  .slip {
+    background: var(--slip);
+    color: var(--slip-ink);
+    box-shadow: 0 1px 2px var(--shadow-object), inset 0 0 0 1px var(--slip-edge);
+  }
+  .slip :focus-visible {
+    outline-color: var(--slip-ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

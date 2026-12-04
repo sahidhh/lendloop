@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .t { fill: none; stroke: #1c1b19; stroke-width: 3; stroke-linejoin: round; }
+    @media (prefers-color-scheme: dark) { .t { stroke: #ecebe8; } }
+  </style>
+  <path class="t" d="M12 2.5h8l5 5V28a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 7 28V7.5Z" />
+  <circle class="t" cx="16" cy="9" r="2.6" />
+</svg>
