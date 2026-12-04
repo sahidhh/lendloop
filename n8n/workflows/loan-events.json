@@ -1,0 +1,310 @@
+{
+  "id": "LLloanEvents0001",
+  "name": "LendLoop: loan event notification",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "LLerrorHandler01"
+  },
+  "nodes": [
+    {
+      "name": "Loan event webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "webhookId": "lendloop-loan-event",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop/loan-event",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      }
+    },
+    {
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const crypto = require('crypto');\nconst hmac = (secret, ts, body) =>\n  crypto.createHmac('sha256', secret).update(ts + '.' + body).digest('hex');\n\n// Raw bytes as Convex signed them (webhook option \"Raw Body\").\nconst raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\nconst h = $input.first().json.headers;\nconst ts = h['x-lendloop-timestamp'] || '';\nconst sig = (h['x-lendloop-signature'] || '').replace(/^sha256=/, '');\nconst secret = $env.CONVEX_TO_N8N_SECRET;\nlet reason = null;\nif (!secret) reason = 'secret not configured';\nelse if (!ts || !sig) reason = 'missing signature headers';\nelse if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) reason = 'stale timestamp';\nelse {\n  const expected = Buffer.from(hmac(secret, ts, raw), 'hex');\n  const got = Buffer.from(sig, 'hex');\n  if (got.length !== expected.length || !crypto.timingSafeEqual(got, expected)) reason = 'bad signature';\n}\nif (reason) {\n  console.log('[lendloop] rejected loan event: ' + reason);\n  return [{ json: { valid: false } }];\n}\nreturn [{ json: { valid: true, event: JSON.parse(raw) } }];"
+      }
+    },
+    {
+      "name": "Signature valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "Signature valid?",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Seen before?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Idempotency: Convex retries until it gets a 2xx, so the same eventId can\n// arrive twice. Ids are remembered only after the notification went out.\nconst store = $getWorkflowStaticData('global');\nconst ids = store.seenEventIds || [];\nconst e = $input.first().json.event;\nreturn [{ json: { event: e, duplicate: ids.includes(e.eventId) } }];"
+      }
+    },
+    {
+      "name": "Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "Duplicate?",
+              "leftValue": "={{ $json.duplicate }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Notify recipient (mock)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Mock channel: logs the message. Swap this node for Email/Slack/Discord.\nconst e = $input.first().json.event;\nconst text = {\n  'loan.requested': `${e.otherPartyName} asked to borrow your ${e.toolName} (${e.startDate} to ${e.endDate}).`,\n  'loan.approved': `${e.otherPartyName} approved your request for the ${e.toolName}.`,\n  'loan.declined': `${e.otherPartyName} declined your request for the ${e.toolName}.`,\n  'loan.returned': `${e.otherPartyName} marked the ${e.toolName} as returned.`,\n}[e.event];\nif (!text) throw new Error('unknown event ' + e.event);\nconsole.log(`[lendloop] notify ${e.recipient.email}: ${text}`);\nreturn [{ json: { eventId: e.eventId, to: e.recipient.email, text } }];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Remember eventId",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const store = $getWorkflowStaticData('global');\nconst ids = store.seenEventIds || [];\nids.push($input.first().json.eventId);\nstore.seenEventIds = ids.slice(-1000);\nreturn [{ json: { ok: true } }];"
+      }
+    },
+    {
+      "name": "Reply 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"ok\":true}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "name": "Reply 200 duplicate",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"ok\":true,\"duplicate\":true}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "name": "Reply 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"error\":\"unauthorized\"}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "name": "Reply 500",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        260
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"error\":\"notification failed\"}",
+        "options": {
+          "responseCode": 500
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Loan event webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Signature valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid?": {
+      "main": [
+        [
+          {
+            "node": "Seen before?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Seen before?": {
+      "main": [
+        [
+          {
+            "node": "Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "Reply 200 duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify recipient (mock)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify recipient (mock)": {
+      "main": [
+        [
+          {
+            "node": "Remember eventId",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply 500",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remember eventId": {
+      "main": [
+        [
+          {
+            "node": "Reply 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

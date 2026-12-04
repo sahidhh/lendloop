@@ -1,0 +1,27 @@
+# n8n for LendLoop. Convex and Next.js run on the host (npx convex dev, npm run dev).
+#   cp n8n/.env.example n8n/.env   # fill in the two secrets
+#   docker compose up
+# On start it imports and publishes the three workflows from ./n8n/workflows.
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.35.7
+    ports:
+      - "5678:5678"
+    env_file: n8n/.env
+    environment:
+      # The local Convex backend runs on the host, not in this container.
+      CONVEX_SITE_URL: http://host.docker.internal:3211
+      N8N_RUNNERS_ENABLED: "true"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+    entrypoint: >
+      sh -c "n8n import:workflow --separate --input=/workflows &&
+             for id in LLerrorHandler01 LLloanEvents0001 LLoverdueRemind1; do n8n publish:workflow --id=$$id; done &&
+             n8n start"
+
+volumes:
+  n8n_data:

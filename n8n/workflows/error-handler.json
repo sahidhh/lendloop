@@ -1,0 +1,46 @@
+{
+  "id": "LLerrorHandler01",
+  "name": "LendLoop: error handler",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Log failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Swap for Slack/email in production. Failed runs are never silent.\nconst { workflow, execution } = $input.first().json;\nconsole.log(`[lendloop] FAILED ${workflow.name} at node \"${execution.lastNodeExecuted}\": ${execution.error?.message} (${execution.url ?? execution.id})`);\nreturn [{ json: { logged: true } }];"
+      }
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

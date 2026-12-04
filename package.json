@@ -6,9 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "convex": "convex dev",
+    "n8n:build": "node n8n/build.mjs",
+    "test:webhook": "node scripts/smoke-n8n.mjs",
+    "seed:overdue": "convex run seed:overdueLoan"
   },
   "dependencies": {
+    "@clerk/nextjs": "^7.10.10",
+    "convex": "^1.51.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"
